@@ -7,6 +7,7 @@ can otherwise combine with old JavaScript, CSS, or JSON in a returning browser.
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from hashlib import sha256
 from pathlib import Path
 import re
@@ -42,12 +43,13 @@ def expected_html(html: str, version: str) -> str:
     )
     if count != 1:
         raise ValueError("Expected one HTML root")
-    updated, count = ASSET_REFERENCE.subn(
+    expected = Counter(("./styles.css", "./app.js", "./vendor/echarts.min.js"))
+    found = Counter(ASSET_REFERENCE.findall(updated))
+    if found != expected:
+        raise ValueError(f"Expected one reference to each frontend asset, found {dict(found)}")
+    return ASSET_REFERENCE.sub(
         lambda match: f"{match.group(1)}?v={version}", updated
     )
-    if count != 3:
-        raise ValueError(f"Expected three versioned frontend assets, found {count}")
-    return updated
 
 
 def main() -> None:
