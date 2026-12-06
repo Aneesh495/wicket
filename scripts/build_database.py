@@ -6,6 +6,7 @@ from collections import Counter
 import json
 from pathlib import Path
 import sqlite3
+from tempfile import TemporaryDirectory
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -74,15 +75,20 @@ def exclusion(info: dict, innings: list, first_total: int, target: int | None) -
 
 def build_database(path: Path = DB_PATH) -> dict:
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(".tmp.sqlite")
-    temporary.unlink(missing_ok=True)
-    con = sqlite3.connect(temporary)
-    con.execute("PRAGMA journal_mode=OFF")
-    con.execute("PRAGMA synchronous=OFF")
-    con.executescript(SCHEMA)
+    # Keep staging on the destination filesystem without sharing its name
+    # with another rebuild or deleting files we did not create.
+    with TemporaryDirectory(prefix=f".{path.name}.", dir=path.parent) as scratch:
+        return _build_database(path, Path(scratch) / "pending.sqlite")
+
+
+def _build_database(path: Path, temporary: Path) -> dict:
     exclusions: Counter[str] = Counter()
     match_count = delivery_count = 0
+    con = sqlite3.connect(temporary)
     try:
+        con.execute("PRAGMA journal_mode=OFF")
+        con.execute("PRAGMA synchronous=OFF")
+        con.executescript(SCHEMA)
         for file in sorted((ROOT / "json").glob("*.json")):
             data = json.loads(file.read_text())
             info = data["info"]
@@ -153,11 +159,8 @@ def build_database(path: Path = DB_PATH) -> dict:
         assert delivery_count == manifest["deliveries"], (delivery_count, manifest["deliveries"])
         assert con.execute("SELECT COUNT(*) FROM deliveries").fetchone()[0] == delivery_count
         assert con.execute("SELECT COUNT(*) FROM matches WHERE eligible_chase=1").fetchone()[0] > 1100
-    except BaseException:
+    finally:
         con.close()
-        temporary.unlink(missing_ok=True)
-        raise
-    con.close()
     temporary.replace(path)
     return {"matches": match_count, "deliveries": delivery_count,
             "eligible_chases": match_count - sum(exclusions.values()),
