@@ -1,5 +1,6 @@
 """A rebuild must not claim temporary files it did not create."""
 
+from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -19,9 +20,10 @@ class DatabasePublishTests(unittest.TestCase):
             (root / "json").mkdir()
             (root / "data_manifest.json").write_text(json.dumps({"matches": 1, "deliveries": 0}))
             destination = root / "matches.db"
-            with sqlite3.connect(destination) as previous:
+            with closing(sqlite3.connect(destination)) as previous:
                 previous.execute("CREATE TABLE preserved (id INTEGER)")
                 previous.execute("INSERT INTO preserved VALUES (99)")
+                previous.commit()
             unrelated = destination.with_suffix(".tmp.sqlite")
             unrelated.write_bytes(b"not a file owned by this rebuild")
 
@@ -29,7 +31,7 @@ class DatabasePublishTests(unittest.TestCase):
                 with self.assertRaises(AssertionError):
                     build_database.build_database(destination)
 
-            with sqlite3.connect(destination) as live:
+            with closing(sqlite3.connect(destination)) as live:
                 self.assertEqual(live.execute("SELECT id FROM preserved").fetchall(), [(99,)])
             self.assertEqual(unrelated.read_bytes(), b"not a file owned by this rebuild")
             self.assertEqual({p.name for p in root.iterdir()},
