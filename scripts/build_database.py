@@ -155,10 +155,16 @@ def _build_database(path: Path, temporary: Path) -> dict:
             delivery_count += len(delivery_rows)
         con.commit()
         manifest = json.loads((ROOT / "data_manifest.json").read_text())
-        assert match_count == manifest["matches"], (match_count, manifest["matches"])
-        assert delivery_count == manifest["deliveries"], (delivery_count, manifest["deliveries"])
-        assert con.execute("SELECT COUNT(*) FROM deliveries").fetchone()[0] == delivery_count
-        assert con.execute("SELECT COUNT(*) FROM matches WHERE eligible_chase=1").fetchone()[0] > 1100
+        for name, observed, expected in (
+            ("matches", match_count, manifest["matches"]),
+            ("deliveries", delivery_count, manifest["deliveries"]),
+            ("stored deliveries", con.execute("SELECT COUNT(*) FROM deliveries").fetchone()[0], delivery_count),
+        ):
+            if observed != expected:
+                raise AssertionError(f"Expected {expected} {name}, found {observed}")
+        eligible = con.execute("SELECT COUNT(*) FROM matches WHERE eligible_chase=1").fetchone()[0]
+        if eligible <= 1100:
+            raise AssertionError(f"Expected more than 1100 eligible chases, found {eligible}")
     finally:
         con.close()
     temporary.replace(path)
