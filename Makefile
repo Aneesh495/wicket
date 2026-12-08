@@ -1,6 +1,7 @@
 .PHONY: setup refresh ingest train site assets all test serve
 
 PYTHON := .venv/bin/python
+SERVE_HOST ?= 127.0.0.1
 
 setup:
 	uv sync --python 3.13
@@ -29,4 +30,4 @@ test:
 	node tests/site_smoke.cjs
 
 serve:
-	$(PYTHON) -m http.server 8000
+	$(PYTHON) -m http.server 8000 --bind "$(SERVE_HOST)"
