@@ -17,7 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "docs"
 HTML = SITE / "index.html"
 ASSET_REFERENCE = re.compile(
-    r"(\./(?:styles\.css|app\.js|vendor/echarts\.min\.js))(?:\?v=[0-9a-f]+)?"
+    r"""(\s(?:src|href)=)(["'])(\./(?:styles\.css|app\.js|vendor/echarts\.min\.js))"""
+    r"(?:\?v=[0-9a-f]+)?\2"
 )
 HTML_BUILD = re.compile(r'<html lang="en"(?: data-build="[0-9a-f]+")?>')
 
@@ -39,16 +40,16 @@ def build_version() -> str:
 
 def expected_html(html: str, version: str) -> str:
     updated, count = HTML_BUILD.subn(
-        f'<html lang="en" data-build="{version}">', html, count=1
+        f'<html lang="en" data-build="{version}">', html
     )
     if count != 1:
         raise ValueError("Expected one HTML root")
     expected = Counter(("./styles.css", "./app.js", "./vendor/echarts.min.js"))
-    found = Counter(ASSET_REFERENCE.findall(updated))
+    found = Counter(match.group(3) for match in ASSET_REFERENCE.finditer(updated))
     if found != expected:
         raise ValueError(f"Expected one reference to each frontend asset, found {dict(found)}")
     return ASSET_REFERENCE.sub(
-        lambda match: f"{match.group(1)}?v={version}", updated
+        lambda match: f"{match.group(1)}{match.group(2)}{match.group(3)}?v={version}{match.group(2)}", updated
     )
 
 
