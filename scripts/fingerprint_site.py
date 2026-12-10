@@ -11,6 +11,8 @@ from collections import Counter
 from hashlib import sha256
 from pathlib import Path
 import re
+import stat
+import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -64,7 +66,11 @@ def main() -> None:
         if updated != original:
             raise SystemExit("Site asset version is stale. Run make assets.")
     elif updated != original:
-        HTML.write_text(updated)
+        with tempfile.TemporaryDirectory(prefix=".wicket-index-", dir=HTML.parent) as directory:
+            temporary = Path(directory) / HTML.name
+            temporary.write_text(updated)
+            temporary.chmod(stat.S_IMODE(HTML.stat().st_mode))
+            temporary.replace(HTML)
     print(f"Site asset version: {version}")
 
 
