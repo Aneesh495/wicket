@@ -100,6 +100,28 @@ vm.runInContext(source + '\nglobalThis.testApi = { state, loadMatch, updateMatch
     assert.ok(Math.abs(calibratedProbability(reference.features) - reference.probability) < 1e-6);
   }
   assert.ok(nextBallProbability(4, 0) >= 0 && nextBallProbability(4, 0) <= 1);
+  // The chart's final-result marker is a seek control, just like the slider.
+  const originalMoment = state.selected;
+  const button = document.getElementById('playButton');
+  const slider = document.getElementById('ballSlider');
+  let intervalCallback = null;
+  context.setInterval = callback => (intervalCallback = callback, 1);
+  context.clearInterval = () => { intervalCallback = null; };
+  button.events.click();
+  assert.equal(typeof intervalCallback, 'function');
+  const resultMarker = state.charts.replayChart.option.series.at(-1).data[0];
+  state.charts.replayChart.events.click({ data: resultMarker });
+  assert.equal(state.selected, state.trace.length - 1);
+  assert.equal(button.textContent, '▶ Play replay', 'Seeking to the final marker must stop playback immediately');
+  assert.equal(intervalCallback, null);
+  slider.events.input({ target: { value: String(state.trace.length - 2) } });
+  assert.equal(button.textContent, '▶ Resume replay', 'The label must describe the delivery after seeking');
+  button.events.click();
+  intervalCallback();
+  assert.equal(state.selected, state.trace.length - 1);
+  assert.equal(intervalCallback, null, 'The final tick clears its own timer');
+  assert.equal(button.textContent, '▶ Play replay');
+  slider.events.input({ target: { value: String(originalMoment) } });
   const firstCell = state.charts.scenarioChart.option.series[0].data[0];
   state.charts.scenarioChart.events.click({ data: firstCell });
   assert.equal(state.scenarioChoice.join(','), '0,0');
