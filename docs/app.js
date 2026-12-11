@@ -44,10 +44,7 @@ function setupMatchControls() {
   $("seasonSelect").addEventListener("change", updateMatchList);
   $("teamSelect").addEventListener("change", updateMatchList);
   $("matchSelect").addEventListener("change", () => loadMatch(Number($("matchSelect").value)));
-  $("ballSlider").addEventListener("input", event => {
-    stopPlayback();
-    selectMoment(Number(event.target.value));
-  });
+  $("ballSlider").addEventListener("input", event => seekMoment(Number(event.target.value)));
   $("playButton").addEventListener("click", togglePlayback);
   updateMatchList();
 }
@@ -179,7 +176,12 @@ function renderReplay() {
   const instance = chart("replayChart");
   instance.setOption(option, true);
   instance.off("click");
-  instance.on("click", params => { if (params.data && Number.isInteger(params.data[2])) selectMoment(params.data[2]); });
+  instance.on("click", params => { if (params.data && Number.isInteger(params.data[2])) seekMoment(params.data[2]); });
+}
+
+function seekMoment(index) {
+  selectMoment(index);
+  stopPlayback();
 }
 
 function selectMoment(index) {
@@ -309,7 +311,7 @@ function renderTurningPoints() {
   const points = state.trace.slice(1, -1).map((p, i) => ({ index: i + 1, p, swing: p[4] - state.trace[i][4] }))
     .sort((a, b) => Math.abs(b.swing) - Math.abs(a.swing)).slice(0, 5);
   $("turningPoints").innerHTML = points.map(item => `<button type="button" class="turning-item ${item.swing < 0 ? "negative" : ""}" data-index="${item.index}"><strong>${item.swing > 0 ? "+" : ""}${(item.swing * 100).toFixed(1)} pp</strong><span>Over ${overText(item.p[1])} · ${escapeHtml(item.p[6])}${item.p[9] ? ` · ${escapeHtml(item.p[9])}` : ` · ${item.p[8]} runs`}</span></button>`).join("");
-  $("turningPoints").querySelectorAll("button").forEach(button => button.addEventListener("click", () => selectMoment(Number(button.dataset.index))));
+  $("turningPoints").querySelectorAll("button").forEach(button => button.addEventListener("click", () => seekMoment(Number(button.dataset.index))));
 }
 
 function stopPlayback() {
@@ -324,8 +326,8 @@ function togglePlayback() {
   if (state.selected >= state.trace.length - 1) selectMoment(0);
   $("playButton").textContent = "Ⅱ Pause replay";
   state.timer = setInterval(() => {
-    if (state.selected >= state.trace.length - 1) return stopPlayback();
     selectMoment(state.selected + 1);
+    if (state.selected >= state.trace.length - 1) stopPlayback();
   }, 115);
 }
 
