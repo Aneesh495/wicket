@@ -31,6 +31,9 @@ def refresh(archive: Path | None) -> dict:
         if bad:
             raise ValueError(f"Corrupt zip entry: {bad}")
         names = source.namelist()
+        duplicates = sorted(name for name, count in Counter(names).items() if count > 1)
+        if duplicates:
+            raise ValueError(f"Duplicate archive member: {duplicates[0]}")
         json_names = sorted(name for name in names if name.endswith(".json"))
         if any(Path(name).name != name or not name.removesuffix(".json").isdigit() for name in json_names):
             raise ValueError("Unexpected match path in archive")
