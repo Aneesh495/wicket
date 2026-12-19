@@ -7,9 +7,10 @@ from collections import Counter
 from datetime import date, datetime, timezone
 from hashlib import sha256
 import json
+import sys
 from pathlib import Path
 from urllib.request import urlopen
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -96,4 +97,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, help="Use a previously downloaded Cricsheet zip")
     args = parser.parse_args()
-    print(json.dumps(refresh(args.archive), indent=2))
+    try:
+        print(json.dumps(refresh(args.archive), indent=2))
+    except (OSError, ValueError, BadZipFile) as exc:
+        print(f"refresh_data: {exc}", file=sys.stderr)
+        raise SystemExit(1) from None
