@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -51,7 +51,12 @@ def refresh(archive: Path | None) -> dict:
             info = match["info"]
             if info["event"]["name"] != "Indian Premier League":
                 raise ValueError(f"Unexpected competition in {name}")
-            match_date = str(info["dates"][0])
+            match_date = info["dates"][0]
+            try:
+                if date.fromisoformat(match_date).isoformat() != match_date:
+                    raise ValueError("Expected YYYY-MM-DD")
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"Invalid match date in {name}: {match_date!r}") from exc
             dates.append(match_date)
             years[match_date[:4]] += 1
             versions[match["meta"]["data_version"]] += 1

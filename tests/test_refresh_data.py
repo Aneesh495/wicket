@@ -13,7 +13,7 @@ import refresh_data
 
 
 class RefreshArchiveTests(unittest.TestCase):
-    def run_fixture(self, repeat=None):
+    def run_fixture(self, repeat=None, invalid_date=None):
         with TemporaryDirectory() as temp:
             root = Path(temp)
             matches = root / "json"
@@ -32,14 +32,21 @@ class RefreshArchiveTests(unittest.TestCase):
             with ZipFile(archive, "w") as fixture:
                 fixture.writestr("README.txt", "fixture")
                 for index in range(1000):
-                    fixture.writestr(f"{index}.json", match)
+                    content = match
+                    if index == 999 and invalid_date is not None:
+                        content = json.loads(match)
+                        content["info"]["dates"] = [invalid_date]
+                        content = json.dumps(content)
+                    fixture.writestr(f"{index}.json", content)
                 if repeat:
                     with warnings.catch_warnings():
                         warnings.simplefilter("ignore", UserWarning)
                         fixture.writestr(repeat, match if repeat.endswith(".json") else "duplicate")
             with patch.object(refresh_data, "ROOT", root):
-                if repeat:
-                    with self.assertRaisesRegex(ValueError, f"Duplicate archive member: {repeat}"):
+                if repeat or invalid_date is not None:
+                    error = (f"Duplicate archive member: {repeat}" if repeat else
+                             r"Invalid match date in 999\.json")
+                    with self.assertRaisesRegex(ValueError, error):
                         refresh_data.refresh(archive)
                     self.assertEqual(previous.read_text(), "previous snapshot")
                     self.assertEqual(manifest.read_text(), "previous manifest")
@@ -54,6 +61,11 @@ class RefreshArchiveTests(unittest.TestCase):
 
     def test_duplicate_readme_is_not_silently_selected(self):
         self.run_fixture(repeat="README.txt")
+
+    def test_invalid_calendar_dates_do_not_replace_the_snapshot(self):
+        for value in ("2026-02-30", "20261218", 20261218):
+            with self.subTest(value=value):
+                self.run_fixture(invalid_date=value)
 
     def test_unique_matches_refresh_the_snapshot(self):
         self.run_fixture()
