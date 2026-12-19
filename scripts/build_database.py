@@ -174,4 +174,7 @@ def _build_database(path: Path, temporary: Path) -> dict:
 
 
 if __name__ == "__main__":
+    from cli_args import reject_arguments
+
+    reject_arguments(__file__, __doc__)
     print(json.dumps(build_database(), indent=2))
