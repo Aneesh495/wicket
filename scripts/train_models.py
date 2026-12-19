@@ -362,4 +362,7 @@ def main():
 
 
 if __name__ == "__main__":
+    from cli_args import reject_arguments
+
+    reject_arguments(__file__, __doc__)
     main()
