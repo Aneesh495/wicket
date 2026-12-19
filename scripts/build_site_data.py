@@ -277,4 +277,7 @@ def build():
 
 
 if __name__ == "__main__":
+    from cli_args import reject_arguments
+
+    reject_arguments(__file__, __doc__)
     print(json.dumps(build(), indent=2))
