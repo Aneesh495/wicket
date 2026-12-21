@@ -17,6 +17,33 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE_URL = "https://cricsheet.org/downloads/ipl_json.zip"
 
 
+def match_metadata(raw: bytes, name: str) -> tuple[str, str, str, int]:
+    try:
+        match = json.loads(raw)
+        info = match["info"]
+        competition = info["event"]["name"]
+        dates = info["dates"]
+        version = match["meta"]["data_version"]
+        innings = match["innings"]
+        if not isinstance(dates, list) or not isinstance(innings, list):
+            raise ValueError("Expected dates and innings arrays")
+        if not isinstance(version, str) or not version:
+            raise ValueError("Expected a data_version string")
+        deliveries = 0
+        for inning in innings:
+            overs = inning["overs"]
+            if not isinstance(overs, list):
+                raise ValueError("Expected an overs array")
+            for over in overs:
+                balls = over["deliveries"]
+                if not isinstance(balls, list):
+                    raise ValueError("Expected a deliveries array")
+                deliveries += len(balls)
+        return competition, dates[0], version, deliveries
+    except (IndexError, KeyError, TypeError, ValueError) as exc:
+        raise ValueError(f"Invalid match record in {name}: {exc}") from exc
+
+
 def refresh(archive: Path | None) -> dict:
     if archive is None:
         with urlopen(SOURCE_URL, timeout=60) as response:
@@ -48,11 +75,9 @@ def refresh(archive: Path | None) -> dict:
         validated: dict[str, bytes] = {}
         for name in json_names:
             raw = source.read(name)
-            match = json.loads(raw)
-            info = match["info"]
-            if info["event"]["name"] != "Indian Premier League":
+            competition, match_date, version, match_deliveries = match_metadata(raw, name)
+            if competition != "Indian Premier League":
                 raise ValueError(f"Unexpected competition in {name}")
-            match_date = info["dates"][0]
             try:
                 if date.fromisoformat(match_date).isoformat() != match_date:
                     raise ValueError("Expected YYYY-MM-DD")
@@ -60,12 +85,8 @@ def refresh(archive: Path | None) -> dict:
                 raise ValueError(f"Invalid match date in {name}: {match_date!r}") from exc
             dates.append(match_date)
             years[match_date[:4]] += 1
-            versions[match["meta"]["data_version"]] += 1
-            deliveries += sum(
-                len(over["deliveries"])
-                for innings in match["innings"]
-                for over in innings["overs"]
-            )
+            versions[version] += 1
+            deliveries += match_deliveries
             validated[name] = raw
 
         output = ROOT / "json"
