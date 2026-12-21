@@ -13,7 +13,7 @@ import refresh_data
 
 
 class RefreshArchiveTests(unittest.TestCase):
-    def run_fixture(self, repeat=None, invalid_date=None):
+    def run_fixture(self, repeat=None, invalid_date=None, invalid_match=None):
         with TemporaryDirectory() as temp:
             root = Path(temp)
             matches = root / "json"
@@ -37,15 +37,18 @@ class RefreshArchiveTests(unittest.TestCase):
                         content = json.loads(match)
                         content["info"]["dates"] = [invalid_date]
                         content = json.dumps(content)
+                    if index == 999 and invalid_match is not None:
+                        content = invalid_match
                     fixture.writestr(f"{index}.json", content)
                 if repeat:
                     with warnings.catch_warnings():
                         warnings.simplefilter("ignore", UserWarning)
                         fixture.writestr(repeat, match if repeat.endswith(".json") else "duplicate")
             with patch.object(refresh_data, "ROOT", root):
-                if repeat or invalid_date is not None:
+                if repeat or invalid_date is not None or invalid_match is not None:
                     error = (f"Duplicate archive member: {repeat}" if repeat else
-                             r"Invalid match date in 999\.json")
+                             r"Invalid match date in 999\.json" if invalid_date is not None else
+                             r"Invalid match record in 999\.json")
                     with self.assertRaisesRegex(ValueError, error):
                         refresh_data.refresh(archive)
                     self.assertEqual(previous.read_text(), "previous snapshot")
@@ -66,6 +69,17 @@ class RefreshArchiveTests(unittest.TestCase):
         for value in ("2026-02-30", "20261218", 20261218):
             with self.subTest(value=value):
                 self.run_fixture(invalid_date=value)
+
+    def test_structurally_invalid_match_leaves_snapshot_untouched(self):
+        missing_innings = {
+            "info": {"event": {"name": "Indian Premier League"},
+                     "dates": ["2020-10-01"]},
+            "meta": {"data_version": "1.1.0"},
+        }
+        for value in ("{bad json", "[]", json.dumps(missing_innings),
+                      json.dumps({**missing_innings, "innings": {}})):
+            with self.subTest(value=value):
+                self.run_fixture(invalid_match=value)
 
     def test_unique_matches_refresh_the_snapshot(self):
         self.run_fixture()
