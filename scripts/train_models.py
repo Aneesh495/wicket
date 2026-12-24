@@ -108,8 +108,24 @@ def split(years):
     return years <= 2023, years == 2024, years >= 2025
 
 
+def aligned_scores(y, p, match_ids=None):
+    """Every metric must operate on precisely the same observed deliveries."""
+    y, p = np.asarray(y), np.asarray(p, dtype=float)
+    if y.ndim != 1 or p.ndim != 1 or y.shape != p.shape or not y.size:
+        raise ValueError("expected aligned nonempty one-dimensional outcome and score arrays")
+    if not np.isin(y, (0, 1)).all() or not np.isfinite(p).all() or np.any((p < 0) | (p > 1)):
+        raise ValueError("expected binary outcomes and finite probabilities in [0, 1]")
+    if match_ids is None:
+        return y, p, None
+    matches = np.asarray(match_ids)
+    if matches.shape != y.shape or matches.dtype.kind not in "iu":
+        raise ValueError("expected an aligned integer match identifier for every observation")
+    return y, p, matches
+
+
 def score_classifier(y, p, match_ids):
-    p = np.clip(np.asarray(p), 1e-5, 1 - 1e-5)
+    y, p, match_ids = aligned_scores(y, p, match_ids)
+    p = np.clip(p, 1e-5, 1 - 1e-5)
     by_match = defaultdict(list)
     for match_id, error in zip(match_ids, (p - y) ** 2):
         by_match[int(match_id)].append(float(error))
@@ -129,6 +145,7 @@ def score_classifier(y, p, match_ids):
 
 
 def reliability(y, p, bins=10):
+    y, p, _ = aligned_scores(y, p)
     edges = np.linspace(0, 1, bins + 1)
     result = []
     for lo, hi in zip(edges[:-1], edges[1:]):
@@ -141,6 +158,7 @@ def reliability(y, p, bins=10):
 
 
 def match_bootstrap_brier(y, p, match_ids, repeats=300):
+    y, p, match_ids = aligned_scores(y, p, match_ids)
     grouped = defaultdict(list)
     for match_id, error in zip(match_ids, (p - y) ** 2):
         grouped[int(match_id)].append(float(error))
@@ -152,6 +170,8 @@ def match_bootstrap_brier(y, p, match_ids, repeats=300):
 
 def paired_brier_delta(y, candidate, previous, match_ids, repeats=1000):
     """Match-level interval for candidate Brier minus previous Brier."""
+    y, candidate, match_ids = aligned_scores(y, candidate, match_ids)
+    _, previous, _ = aligned_scores(y, previous, match_ids)
     grouped = defaultdict(list)
     for match_id, new, old, outcome in zip(match_ids, candidate, previous, y):
         grouped[int(match_id)].append(float((new - outcome) ** 2 - (old - outcome) ** 2))
