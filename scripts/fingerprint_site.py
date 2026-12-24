@@ -41,18 +41,25 @@ def build_version() -> str:
 
 
 def expected_html(html: str, version: str) -> str:
-    updated, count = HTML_BUILD.subn(
-        f'<html lang="en" data-build="{version}">', html
-    )
+    # Comments are inert: do not let a commented-out root or reference satisfy
+    # or invalidate the contract (or rewrite an example inside a comment).
+    parts = re.split(r"(<!--.*?(?:-->|\Z))", html, flags=re.DOTALL)
+    count = 0
+    for i in range(0, len(parts), 2):
+        parts[i], roots = HTML_BUILD.subn(f'<html lang="en" data-build="{version}">', parts[i])
+        count += roots
     if count != 1:
         raise ValueError("Expected one HTML root")
     expected = Counter(("./styles.css", "./app.js", "./vendor/echarts.min.js"))
-    found = Counter(match.group(3) for match in ASSET_REFERENCE.finditer(updated))
+    found = Counter(match.group(3) for part in parts[::2] for match in ASSET_REFERENCE.finditer(part))
     if found != expected:
         raise ValueError(f"Expected one reference to each frontend asset, found {dict(found)}")
-    return ASSET_REFERENCE.sub(
-        lambda match: f"{match.group(1)}{match.group(2)}{match.group(3)}?v={version}{match.group(2)}", updated
-    )
+    for i in range(0, len(parts), 2):
+        parts[i] = ASSET_REFERENCE.sub(
+            lambda match: f"{match.group(1)}{match.group(2)}{match.group(3)}?v={version}{match.group(2)}",
+            parts[i],
+        )
+    return "".join(parts)
 
 
 def main() -> None:
