@@ -24,3 +24,12 @@ class FingerprintSiteTests(unittest.TestCase):
     def test_rejects_duplicate_html_root(self):
         with self.assertRaisesRegex(ValueError, "Expected one HTML root"):
             expected_html(BASE + '<html lang="en">', "a1b2")
+
+    def test_commented_assets_do_not_satisfy_live_reference_contract(self):
+        with self.assertRaisesRegex(ValueError, "Expected one reference"):
+            expected_html(BASE.replace("<script src='./app.js?v=1111'></script>",
+                                      "<!-- <script src='./app.js?v=1111'></script> -->"), "a1b2")
+        comment = '<!-- <link href="./styles.css"><html lang="en"> -->'
+        result = expected_html(BASE + comment, "a1b2")
+        self.assertTrue(result.endswith(comment))
+        self.assertIn('<link href="./styles.css?v=a1b2">', result)
