@@ -66,7 +66,9 @@ def exclusion(info: dict, innings: list, first_total: int, target: int | None) -
         return "no_regulation_winner"
     if target is None or target <= 0 or not innings[1].get("target", {}).get("overs"):
         return "missing_target"
-    if innings[0]["team"] == innings[1]["team"]:
+    teams = info["teams"]
+    first, second = innings[0].get("team"), innings[1].get("team")
+    if len(teams) != 2 or first == second or first not in teams or second not in teams:
         return "invalid_innings_teams"
     if target != first_total + 1:
         return "target_mismatch"
