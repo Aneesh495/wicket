@@ -32,3 +32,13 @@ class ScoreAlignmentTests(unittest.TestCase):
         for invalid in ([.1,np.nan,.9],[.1,1.1,.9]):
             with self.assertRaises(ValueError):
                 score_classifier(y,invalid,[1,1,2])
+
+    def test_auc_preserves_probability_order_near_endpoints(self):
+        # Distinct probabilities stay distinct for ranking. Clipping is
+        # a log-loss policy, not a threshold for discriminability.
+        for p in ([0., 1e-6], [1. - 1e-6, 1.]):
+            self.assertEqual(score_classifier([0, 1], p, [1, 2])["auc"], 1.)
+            self.assertEqual(score_classifier([1, 0], p, [1, 2])["auc"], 0.)
+        self.assertEqual(score_classifier([0, 1], [0., 0.], [1, 2])["auc"], .5)
+        self.assertEqual(score_classifier([0, 1], [0., 1.], [1, 2])["brier"], 0.)
+        self.assertEqual(score_classifier([0, 1], [0., 1.], [1, 2])["ece_10"], 0.)
