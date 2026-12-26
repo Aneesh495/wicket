@@ -125,7 +125,7 @@ def aligned_scores(y, p, match_ids=None):
 
 def score_classifier(y, p, match_ids):
     y, p, match_ids = aligned_scores(y, p, match_ids)
-    p = np.clip(p, 1e-5, 1 - 1e-5)
+    log_p = np.clip(p, 1e-5, 1 - 1e-5)
     by_match = defaultdict(list)
     for match_id, error in zip(match_ids, (p - y) ** 2):
         by_match[int(match_id)].append(float(error))
@@ -133,13 +133,13 @@ def score_classifier(y, p, match_ids):
         "states": int(len(y)), "matches": len(by_match),
         "brier": round(float(brier_score_loss(y, p)), 5),
         "match_weighted_brier": round(float(np.mean([np.mean(v) for v in by_match.values()])), 5),
-        "log_loss": round(float(log_loss(y, p, labels=[0, 1])), 5),
+        "log_loss": round(float(log_loss(y, log_p, labels=[0, 1])), 5),
         "auc": round(float(roc_auc_score(y, p)), 5) if len(np.unique(y)) == 2 else None,
         "ece_10": round(float(sum(
-            len(y[(p >= lo) & (p < hi)]) / len(y) *
-            abs(float(np.mean(y[(p >= lo) & (p < hi)])) - float(np.mean(p[(p >= lo) & (p < hi)])))
+            len(y[(p >= lo) & (p < hi if hi < 1 else p <= hi)]) / len(y) *
+            abs(float(np.mean(y[(p >= lo) & (p < hi if hi < 1 else p <= hi)])) - float(np.mean(p[(p >= lo) & (p < hi if hi < 1 else p <= hi)])))
             for lo, hi in zip(np.linspace(0, 1, 11)[:-1], np.linspace(0, 1, 11)[1:])
-            if np.any((p >= lo) & (p < hi))
+            if np.any((p >= lo) & (p < hi if hi < 1 else p <= hi))
         )), 5),
     }
 
