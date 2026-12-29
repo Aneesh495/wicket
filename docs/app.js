@@ -5,6 +5,7 @@ const state = { matches: [], atlas: null, players: null, report: null, manifest:
   replayCache: {}, trace: [], match: null, selected: 0, loadToken: 0, scenarioChoice: [4, 0],
   playerType: "batters", timer: null, charts: {} };
 const $ = id => document.getElementById(id);
+const SCENARIO_RUNS = [0, 1, 2, 3, 4, 6];
 const BUILD_VERSION = document.documentElement.dataset.build || "";
 const fmt = n => new Intl.NumberFormat("en-US").format(n);
 const pct = n => `${(n * 100).toFixed(1)}%`;
@@ -46,6 +47,9 @@ function setupMatchControls() {
   $("matchSelect").addEventListener("change", () => loadMatch(Number($("matchSelect").value)));
   $("ballSlider").addEventListener("input", event => seekMoment(Number(event.target.value)));
   $("playButton").addEventListener("click", togglePlayback);
+  const scenarioChanged = () => chooseScenario(Number($("scenarioRuns").value), Number($("scenarioWicket").value));
+  $("scenarioRuns").addEventListener("change", scenarioChanged);
+  $("scenarioWicket").addEventListener("change", scenarioChanged);
   updateMatchList();
 }
 
@@ -236,8 +240,28 @@ function nextBallProbability(nextRuns, nextWicket) {
   ]);
 }
 
+function scenarioAvailable() {
+  return state.trace.length > 0 && state.selected < state.trace.length - 1;
+}
+
+function chooseScenario(runs, wicket) {
+  if (!scenarioAvailable() || !SCENARIO_RUNS.includes(runs) || ![0, 1].includes(wicket)) {
+    renderScenario();
+    return;
+  }
+  state.scenarioChoice = [runs, wicket];
+  renderScenario();
+  $("scenarioAnnouncement").textContent =
+    $("scenarioChoice").textContent + ": projected win chance " + $("scenarioProjected").textContent +
+    ", change " + $("scenarioDelta").textContent + ".";
+}
+
 function renderScenario() {
-  if (!state.trace.length || state.selected === state.trace.length - 1) {
+  $("scenarioControls").disabled = !scenarioAvailable();
+  $("scenarioRuns").value = String(state.scenarioChoice[0]);
+  $("scenarioWicket").value = String(state.scenarioChoice[1]);
+  if (!scenarioAvailable()) {
+    $("scenarioAnnouncement").textContent = "";
     chart("scenarioChart").clear();
     $("scenarioEnd").hidden = false;
     $("scenarioEnd").textContent = state.trace.length
@@ -254,7 +278,7 @@ function renderScenario() {
   $("scenarioEnd").hidden = true;
   $("scenarioCurrentLabel").textContent = "Current forecast";
   const mobile = window.innerWidth < 600;
-  const runOptions = [0, 1, 2, 3, 4, 6];
+  const runOptions = SCENARIO_RUNS;
   const current = state.trace[state.selected][4];
   const data = [];
   for (let wicket = 0; wicket <= 1; wicket++) {
@@ -291,8 +315,7 @@ function renderScenario() {
   instance.off("click");
   instance.on("click", item => {
     if (!item.data || !item.data.value) return;
-    state.scenarioChoice = [item.data.runs, item.data.wicket];
-    renderScenario();
+    chooseScenario(item.data.runs, item.data.wicket);
   });
   const selected = nextBallProbability(...state.scenarioChoice);
   const delta = 100 * (selected - current);

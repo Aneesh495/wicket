@@ -1,0 +1,28 @@
+name: Verify static site interactions
+on:
+  pull_request:
+    paths: ['docs/**', 'tests/site_smoke.cjs', 'tests/scenario_browser.cjs', 'scripts/fingerprint_site.py', '.github/workflows/site.yml']
+  push:
+    branches: [main]
+    paths: ['docs/**', 'tests/site_smoke.cjs', 'tests/scenario_browser.cjs', 'scripts/fingerprint_site.py', '.github/workflows/site.yml']
+permissions:
+  contents: read
+jobs:
+  site:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - run: python3 scripts/fingerprint_site.py --check
+      - run: node tests/site_smoke.cjs
+      - name: Run real Chromium keyboard scenario test
+        run: |
+          npm install --prefix "$RUNNER_TEMP/wicket-browser" --no-save --package-lock=false playwright@1.65.2
+          "$RUNNER_TEMP/wicket-browser/node_modules/.bin/playwright" install chromium
+          python3 -m http.server 8765 --bind 127.0.0.1 > "$RUNNER_TEMP/wicket-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8765/docs/ >/dev/null && break; sleep 1; done
+          PLAYWRIGHT_ROOT="$RUNNER_TEMP/wicket-browser" node tests/scenario_browser.cjs
