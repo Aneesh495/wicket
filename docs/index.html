@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="en" data-build="0a44417398ddb1bd">
+<html lang="en" data-build="15f8cf4ceefe01a4">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#07111d">
   <meta name="description" content="Explore every IPL season, ball by ball, with honest machine learning and interactive match replays.">
   <title>IPL Decision Lab | Every ball changes the game</title>
-  <link rel="stylesheet" href="./styles.css?v=0a44417398ddb1bd">
-  <script src="./vendor/echarts.min.js?v=0a44417398ddb1bd" defer></script>
-  <script src="./app.js?v=0a44417398ddb1bd" defer></script>
+  <link rel="stylesheet" href="./styles.css?v=15f8cf4ceefe01a4">
+  <script src="./vendor/echarts.min.js?v=15f8cf4ceefe01a4" defer></script>
+  <script src="./app.js?v=15f8cf4ceefe01a4" defer></script>
 </head>
 <body>
   <div class="site-shell">
@@ -60,8 +60,14 @@
         </div>
         <div class="card turning-card"><div class="card-top"><div><span class="card-kicker">INFLECTION POINTS</span><h3>Biggest observed swings</h3></div><span class="muted">Probability change between consecutive recorded deliveries</span></div><div id="turningPoints" class="turning-list"></div></div>
         <div class="card scenario-card">
-          <div class="card-top"><div><span class="card-kicker">NEXT BALL LAB / LIVE MODEL</span><h3>What if the next ball goes differently?</h3></div><span class="muted">Click any square to inspect the forecast</span></div>
+          <div class="card-top"><div><span class="card-kicker">NEXT BALL LAB / LIVE MODEL</span><h3>What if the next ball goes differently?</h3></div><span class="muted">Choose an outcome or click the heatmap</span></div>
           <p class="scenario-intro">From the selected moment above, simulate one legal delivery. Each square recomputes the calibrated logistic model with a different run and wicket outcome.</p>
+          <fieldset id="scenarioControls" class="scenario-controls" disabled>
+            <legend>Next legal ball</legend>
+            <label>Runs<select id="scenarioRuns"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option><option value="6">6</option></select></label>
+            <label>Wicket<select id="scenarioWicket"><option value="0" selected>No wicket</option><option value="1">Wicket</option></select></label>
+            <span id="scenarioAnnouncement" class="scenario-announcement" role="status"></span>
+          </fieldset>
           <div class="scenario-layout">
             <div class="scenario-plot">
               <div id="scenarioChart" class="chart scenario-chart" role="img" aria-label="Next-ball win probability scenario heatmap"></div>

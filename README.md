@@ -7,7 +7,7 @@ An interactive, ball-by-ball IPL research lab. The checked-in [Cricsheet](https:
 ## Explore
 
 - **Match lab:** Browse every standard chase, watch the calibrated win forecast respond after each nonfinal delivery, and inspect the biggest swings. The final result is marked separately.
-- **Next-ball lab:** Click a run-and-wicket outcome to recompute the calibrated chase forecast from any nonfinal replay point.
+- **Next-ball lab:** Choose runs and wicket with keyboard-accessible controls, or click a heatmap outcome to recompute the calibrated chase forecast from any nonfinal replay point.
 - **Era atlas:** Compare scoring, boundaries, wickets, first-innings totals, phases, and franchise win rates across 19 seasons.
 - **Player landscape:** Explore career batting and bowling profiles. Recent run residuals compare 2025–26 observed outcomes with a next-ball model, with small-sample shrinkage.
 - **Model audit:** Inspect calibration, Brier scores, temporal evaluation, feature importance, and where the more flexible model fails.
