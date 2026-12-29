@@ -477,7 +477,7 @@ function renderAudit() {
   chart("swingAuditChart").setOption({
     grid: { left: 100, right: 24, top: 44, bottom: 30 },
     tooltip: { ...tooltipBase, trigger: "axis", axisPointer: { type: "shadow" },
-      formatter: entries => `${entries[0].name}<br>${entries.map(item => `${item.marker} ${item.seriesName}: ${item.value.toFixed(2)} pp`).join("<br>")}` },
+      formatter: entries => entries.length ? `${entries[0].name}<br>${entries.map(item => `${item.marker} ${item.seriesName}: ${Number.isFinite(item.value) ? `${item.value.toFixed(2)} pp` : "No observations"}`).join("<br>")}` : "No observations" },
     legend: { data: ["Previous", "Repaired"], top: 0, textStyle: { color: C.muted, fontSize: 11 } },
     xAxis: { type: "value", min: 0, max: 20, axisLabel, splitLine },
     yAxis: { type: "category", data: ["Middle · four", "Middle · dot", "Early · four", "Early · dot"],

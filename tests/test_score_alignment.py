@@ -4,7 +4,7 @@ import sys
 import unittest
 import numpy as np
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
-from train_models import score_classifier, match_bootstrap_brier, paired_brier_delta, reliability
+from train_models import score_classifier, match_bootstrap_brier, paired_brier_delta, reliability, transition_audit, FEATURES
 
 
 class ScoreAlignmentTests(unittest.TestCase):
@@ -42,3 +42,33 @@ class ScoreAlignmentTests(unittest.TestCase):
         self.assertEqual(score_classifier([0, 1], [0., 0.], [1, 2])["auc"], .5)
         self.assertEqual(score_classifier([0, 1], [0., 1.], [1, 2])["brier"], 0.)
         self.assertEqual(score_classifier([0, 1], [0., 1.], [1, 2])["ece_10"], 0.)
+
+    def test_transition_audit_retains_empty_cohorts_without_inventing_metrics(self):
+        features = np.zeros((3, len(FEATURES)))
+        features[:, 2] = [10, 10, 14]
+        features[:, 4] = [1, 2, 3]
+        features[:, 5] = [119, 118, 117]
+        p = np.array([.4, .35, .5])
+        audit = transition_audit(features, p, np.array([1, 1, 1]), np.array([2026] * 3))
+        self.assertEqual(audit["early_dot"]["count"], 1)
+        self.assertEqual(audit["early_dot"]["p99_abs_pp"], 5.0)
+        self.assertEqual(audit["early_four"]["p99_abs_pp"], 15.0)
+        for name in ("middle_dot", "middle_four"):
+            self.assertEqual(audit[name], {
+                "count": 0, "p95_abs_pp": None, "p99_abs_pp": None,
+                "max_abs_pp": None, "wrong_direction_over_half_point": 0,
+            })
+        empty = transition_audit(features[:0], p[:0], np.array([], dtype=int), np.array([], dtype=int))
+        self.assertEqual(len(empty), 4)
+        self.assertTrue(all(row["count"] == 0 and row["p99_abs_pp"] is None for row in empty.values()))
+
+    def test_transition_audit_rejects_unaligned_arrays(self):
+        features = np.zeros((3, len(FEATURES)))
+        ids = np.array([1, 1, 1])
+        years = np.array([2026] * 3)
+        for f, p, i, y in ((features, [.4, .5], ids, years),
+                            (features[:, :3], [.4, .5, .6], ids, years),
+                            (features, [.4, np.nan, .6], ids, years),
+                            (features, [.4, .5, .6], ids[:2], years)):
+            with self.assertRaises(ValueError):
+                transition_audit(f, p, i, y)
