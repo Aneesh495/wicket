@@ -183,6 +183,17 @@ def paired_brier_delta(y, candidate, previous, match_ids, repeats=1000):
 
 def transition_audit(features, probabilities, ids, years):
     """Measure visible changes in full-length chases without terminal results."""
+    features = np.asarray(features, dtype=float)
+    probabilities = np.asarray(probabilities, dtype=float)
+    ids, years = np.asarray(ids), np.asarray(years)
+    if (features.ndim != 2 or features.shape[1] != len(FEATURES)
+            or probabilities.shape != (len(features),)
+            or ids.shape != probabilities.shape or years.shape != probabilities.shape
+            or ids.dtype.kind not in "iu" or years.dtype.kind not in "iu"):
+        raise ValueError("expected aligned transition observations and feature columns")
+    if (not np.isfinite(features).all() or not np.isfinite(probabilities).all()
+            or np.any((probabilities < 0) | (probabilities > 1))):
+        raise ValueError("expected finite transition features and probabilities")
     same_match = ids[1:] == ids[:-1]
     period = years[1:] >= 2025
     full_length = (features[1:, 4] + features[1:, 5] == 120)
@@ -201,9 +212,9 @@ def transition_audit(features, probabilities, ids, years):
             wrong_direction = changes > 0.5 if event == "dot" else changes < -0.5
             result[f"{phase}_{event}"] = {
                 "count": int(len(changes)),
-                "p95_abs_pp": round(float(np.quantile(abs(changes), .95)), 2),
-                "p99_abs_pp": round(float(np.quantile(abs(changes), .99)), 2),
-                "max_abs_pp": round(float(max(abs(changes))), 2),
+                "p95_abs_pp": round(float(np.quantile(abs(changes), .95)), 2) if len(changes) else None,
+                "p99_abs_pp": round(float(np.quantile(abs(changes), .99)), 2) if len(changes) else None,
+                "max_abs_pp": round(float(max(abs(changes))), 2) if len(changes) else None,
                 "wrong_direction_over_half_point": int(wrong_direction.sum()),
             }
     return result
