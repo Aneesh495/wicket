@@ -157,12 +157,17 @@ def reliability(y, p, bins=10):
     return result
 
 
+def canonical_match_means(grouped):
+    """Stable sampling indices and reduction order for identical observations."""
+    return np.asarray([np.mean(sorted(grouped[match_id])) for match_id in sorted(grouped)])
+
+
 def match_bootstrap_brier(y, p, match_ids, repeats=300):
     y, p, match_ids = aligned_scores(y, p, match_ids)
     grouped = defaultdict(list)
     for match_id, error in zip(match_ids, (p - y) ** 2):
         grouped[int(match_id)].append(float(error))
-    means = np.array([np.mean(x) for x in grouped.values()])
+    means = canonical_match_means(grouped)
     rng = np.random.default_rng(SEED)
     sampled = means[rng.integers(0, len(means), size=(repeats, len(means)))].mean(axis=1)
     return [round(float(v), 5) for v in np.quantile(sampled, [0.025, 0.975])]
@@ -175,7 +180,7 @@ def paired_brier_delta(y, candidate, previous, match_ids, repeats=1000):
     grouped = defaultdict(list)
     for match_id, new, old, outcome in zip(match_ids, candidate, previous, y):
         grouped[int(match_id)].append(float((new - outcome) ** 2 - (old - outcome) ** 2))
-    means = np.asarray([np.mean(rows) for rows in grouped.values()])
+    means = canonical_match_means(grouped)
     rng = np.random.default_rng(SEED)
     sampled = means[rng.integers(0, len(means), size=(repeats, len(means)))].mean(axis=1)
     return [round(float(v), 5) for v in np.quantile(sampled, [0.025, 0.975])]
