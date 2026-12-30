@@ -1,4 +1,5 @@
 """Calibration and match-level scores require aligned observations."""
+import itertools
 import pathlib
 import sys
 import unittest
@@ -72,3 +73,24 @@ class ScoreAlignmentTests(unittest.TestCase):
                             (features, [.4, .5, .6], ids[:2], years)):
             with self.assertRaises(ValueError):
                 transition_audit(f, p, i, y)
+
+    def test_seeded_match_bootstrap_is_invariant_to_observation_order(self):
+        # Distinct means and unequal match sizes make index-order dependence visible.
+        y = np.array([0, 1, 1, 0, 0, 1, 0])
+        candidate = np.array([.02, .15, .92, .7, .35, .38, .95])
+        previous = np.array([.35, .75, .64, .12, .82, .52, .1])
+        ids = np.array([10, 21, 21, 35, 35, 35, 49])
+        expected_brier = match_bootstrap_brier(y, candidate, ids, repeats=31)
+        expected_delta = paired_brier_delta(y, candidate, previous, ids, repeats=31)
+        # Independent explicit cohort means and seeded draw matrix.
+        brier_means = np.array([.02**2, ((.15-1)**2+(.92-1)**2)/2,
+                                (.7**2+.35**2+(.38-1)**2)/3, .95**2])
+        old_means = np.array([.35**2, ((.75-1)**2+(.64-1)**2)/2,
+                              (.12**2+.82**2+(.52-1)**2)/3, .1**2])
+        sample_ids = np.random.default_rng(42).integers(0, 4, size=(31, 4))
+        for actual, means in [(expected_brier,brier_means),(expected_delta,brier_means-old_means)]:
+            self.assertEqual(actual, [round(float(v),5) for v in np.quantile(means[sample_ids].mean(axis=1), [.025,.975])])
+        for match_order in itertools.permutations(np.unique(ids)):
+            order = np.concatenate([np.flatnonzero(ids == match)[::-1] for match in match_order])
+            self.assertEqual(match_bootstrap_brier(y[order], candidate[order], ids[order], repeats=31), expected_brier)
+            self.assertEqual(paired_brier_delta(y[order], candidate[order], previous[order], ids[order], repeats=31), expected_delta)
