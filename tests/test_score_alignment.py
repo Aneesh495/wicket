@@ -1,4 +1,5 @@
 """Calibration and match-level scores require aligned observations."""
+import itertools
 import pathlib
 import sys
 import unittest
@@ -72,3 +73,16 @@ class ScoreAlignmentTests(unittest.TestCase):
                             (features, [.4, .5, .6], ids[:2], years)):
             with self.assertRaises(ValueError):
                 transition_audit(f, p, i, y)
+
+    def test_seeded_match_bootstrap_is_invariant_to_observation_order(self):
+        # Distinct means and unequal match sizes make index-order dependence visible.
+        y = np.array([0, 1, 1, 0, 0, 1, 0])
+        candidate = np.array([.02, .15, .92, .7, .35, .38, .95])
+        previous = np.array([.35, .75, .64, .12, .82, .52, .1])
+        ids = np.array([10, 21, 21, 35, 35, 35, 49])
+        expected_brier = match_bootstrap_brier(y, candidate, ids, repeats=31)
+        expected_delta = paired_brier_delta(y, candidate, previous, ids, repeats=31)
+        for match_order in itertools.permutations(np.unique(ids)):
+            order = np.concatenate([np.flatnonzero(ids == match)[::-1] for match in match_order])
+            self.assertEqual(match_bootstrap_brier(y[order], candidate[order], ids[order], repeats=31), expected_brier)
+            self.assertEqual(paired_brier_delta(y[order], candidate[order], previous[order], ids[order], repeats=31), expected_delta)
