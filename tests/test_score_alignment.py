@@ -94,3 +94,12 @@ class ScoreAlignmentTests(unittest.TestCase):
             order = np.concatenate([np.flatnonzero(ids == match)[::-1] for match in match_order])
             self.assertEqual(match_bootstrap_brier(y[order], candidate[order], ids[order], repeats=31), expected_brier)
             self.assertEqual(paired_brier_delta(y[order], candidate[order], previous[order], ids[order], repeats=31), expected_delta)
+
+    def test_reliability_requires_positive_integral_bin_count(self):
+        for bins in (0, -1, 1.5, True):
+            with self.subTest(bins=bins):
+                with self.assertRaisesRegex(ValueError, "positive integer"):
+                    reliability([0, 1], [0., 1.], bins=bins)
+        for bins in (1, 2, np.int64(10)):
+            result = reliability([0, 1, 0], [0., 1., .5], bins=bins)
+            self.assertEqual(sum(row["states"] for row in result), 3)
