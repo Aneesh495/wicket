@@ -145,6 +145,8 @@ def score_classifier(y, p, match_ids):
 
 
 def reliability(y, p, bins=10):
+    if isinstance(bins, (bool, np.bool_)) or not isinstance(bins, (int, np.integer)) or bins < 1:
+        raise ValueError("expected a positive integer calibration bin count")
     y, p, _ = aligned_scores(y, p)
     edges = np.linspace(0, 1, bins + 1)
     result = []
